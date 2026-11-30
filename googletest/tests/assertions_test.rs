@@ -427,3 +427,109 @@ mod verify_pred {
         )
     }
 }
+
+mod fail {
+    use googletest::internal::test_outcome::TestOutcome;
+    use googletest::prelude::*;
+    use googletest::Result;
+
+    #[test]
+    fn returns_err_for_non_unit_result_type() -> Result<()> {
+        struct Opaque;
+
+        fn fail_early_i32(trigger: bool) -> Result<i32> {
+            if trigger {
+                return fail!("failed with i32");
+            }
+            Ok(0)
+        }
+        fn fail_tail_string() -> Result<String> {
+            fail!("failed with {}", "string")
+        }
+        fn fail_empty_opaque(trigger: bool) -> Result<Opaque> {
+            if trigger {
+                return fail!();
+            }
+            Ok(Opaque)
+        }
+
+        verify_that!(
+            fail_early_i32(true),
+            err(displays_as(contains_substring("failed with i32")))
+        )?;
+        verify_that!(fail_early_i32(false), ok(eq(&0)))?;
+        verify_that!(
+            fail_tail_string(),
+            err(displays_as(contains_substring("failed with string")))
+        )?;
+        verify_that!(
+            fail_empty_opaque(true).err(),
+            some(displays_as(contains_substring("Test failed")))
+        )?;
+        verify_true!(fail_empty_opaque(false).is_ok())
+    }
+
+    #[test]
+    fn works_with_unit_result_and_question_mark() -> Result<()> {
+        fn fail_unit(trigger: bool) -> Result<()> {
+            if trigger {
+                return fail!("unit failure");
+            }
+            Ok(())
+        }
+        fn fail_via_question_mark_in_unit(trigger: bool) -> Result<()> {
+            if trigger {
+                fail!("question mark unit")?;
+            }
+            Ok(())
+        }
+        fn fail_via_question_mark_in_non_unit(trigger: bool) -> Result<i32> {
+            match trigger {
+                true => fail!("question mark i32")?,
+                false => Ok(42),
+            }
+        }
+
+        verify_that!(fail_unit(true), err(displays_as(contains_substring("unit failure"))))?;
+        verify_that!(fail_unit(false), ok(anything()))?;
+        verify_that!(
+            fail_via_question_mark_in_unit(true),
+            err(displays_as(contains_substring("question mark unit")))
+        )?;
+        verify_that!(
+            fail_via_question_mark_in_non_unit(true),
+            err(displays_as(contains_substring("question mark i32")))
+        )?;
+        verify_that!(fail_via_question_mark_in_non_unit(false), ok(eq(&42)))
+    }
+
+    #[test]
+    fn works_with_and_log_failure_and_unconstrained_inference() -> Result<()> {
+        TestOutcome::init_current_test_outcome();
+        fail!().and_log_failure();
+        fail!("logged failure: {}", 1).and_log_failure();
+        add_failure!("logged via add_failure");
+        add_failure_at!("file.rs", 1, 2, "logged via add_failure_at");
+        let outcome = TestOutcome::close_current_test_outcome::<&str>(Ok(()));
+        verify_that!(outcome, err(anything()))?;
+
+        let r = fail!("bound without type annotation");
+        verify_that!(r, err(displays_as(contains_substring("bound without type annotation"))))?;
+        verify_that!(
+            fail!("inline verify_that"),
+            err(displays_as(contains_substring("inline verify_that")))
+        )?;
+        verify_that!(
+            fail!("with custom message").failure_message("extra context"),
+            err(displays_as(contains_substring("extra context")))
+        )?;
+        let err = fail!("unwrap_err").unwrap_err();
+        verify_that!(err, displays_as(contains_substring("unwrap_err")))
+    }
+
+    #[test]
+    #[should_panic(expected = "unwrapped failure")]
+    fn works_with_unwrap() {
+        fail!("unwrapped failure").unwrap();
+    }
+}
