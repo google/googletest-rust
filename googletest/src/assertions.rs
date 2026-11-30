@@ -297,9 +297,14 @@ pub use verify_pred;
 #[macro_export]
 macro_rules! fail {
     ($($message:expr),+ $(,)?) => {{
-        $crate::assertions::internal::create_fail_result(
-            format!($($message),*),
-        )
+        if true {
+            $crate::assertions::internal::create_fail_result(
+                format!($($message),*),
+            )
+        } else {
+            #[allow(unreachable_code, clippy::diverging_sub_expression)]
+            $crate::Result::Ok($crate::assertions::internal::never())
+        }
     }};
 
     () => { $crate::fail!("Test failed") };
@@ -374,7 +379,7 @@ pub use succeed;
 macro_rules! add_failure {
     ($($message:expr),+ $(,)?) => {{
         $crate::GoogleTestSupport::and_log_failure(
-        $crate::assertions::internal::create_fail_result(
+        $crate::assertions::internal::create_fail_result::<()>(
             format!($($message),*),
         ));
     }};
@@ -423,7 +428,7 @@ pub use add_failure;
 macro_rules! add_failure_at {
     ($file:expr, $line:expr, $column:expr, $($message:expr),+ $(,)?) => {{
         $crate::GoogleTestSupport::and_log_failure(
-        $crate::assertions::internal::create_fail_result(
+        $crate::assertions::internal::create_fail_result::<()>(
             format!($($message),*),
         ).map_err(|e| e.with_fake_location($file, $line, $column)));
     }};
@@ -1919,8 +1924,16 @@ pub mod internal {
     /// **For internal use only. API stability is not guaranteed!**
     #[must_use = "The assertion result must be evaluated to affect the test result."]
     #[track_caller]
-    pub fn create_fail_result(message: String) -> crate::Result<()> {
+    pub fn create_fail_result<T>(message: String) -> crate::Result<T> {
         Err(crate::internal::test_outcome::TestAssertionFailure::create(message))
+    }
+
+    /// Helper to allow `fail!` to infer `()` or `!` when the `Ok` type is
+    /// unconstrained, while unifying with `T` in `Result<T>` contexts.
+    ///
+    /// **For internal use only. API stability is not guaranteed!**
+    pub fn never() -> ! {
+        unreachable!()
     }
 }
 
