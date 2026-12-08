@@ -153,7 +153,7 @@ Common matchers include:
     [`ok`], [`err`]; `is_ok` and `is_err` are preferred over `ok`/`err` to avoid
     name collisions with `status::ok`/`status::err`)
 *   **Strings and regular expressions**: [`contains_substring`], [`starts_with`], [`ends_with`], [`matches_regex`], [`contains_regex`], [`displays_as`], [`is_utf8_string`]
-*   **Containers and collections**: [`contains`], [`elements_are!`], 
+*   **Containers and collections**: [`contains`], [`elements_are!`],
     [`unordered_elements_are!`], [`contains_each!`], [`is_contained_in!`],
     [`container_eq`], [`is_empty`], [`has_entry`], [`len`], [`subset_of`],
     [`superset_of`]
@@ -202,9 +202,9 @@ struct MyEqMatcher<T> {
     expected: T,
 }
 
-impl<T: PartialEq + Debug + Copy> Matcher<T> for MyEqMatcher<T> {
-    fn matches(&self, actual: T) -> MatcherResult {
-         (self.expected == actual).into()
+impl<T: PartialEq + Debug> Matcher<T> for MyEqMatcher<T> {
+    fn matches(&self, actual: &T) -> MatcherResult {
+         (self.expected == *actual).into()
     }
 
     fn describe(&self, matcher_result: MatcherResult) -> String {
@@ -236,6 +236,40 @@ fn should_be_equal_by_my_definition() {
     expect_that!(10, eq_my_way(10));
 }
 ```
+
+### Matching both values and references
+
+`Matcher::matches` receives the actual value by reference, so the actual type
+need not be `Copy`. Note that `Matcher<T>` and `Matcher<&T>` are distinct
+traits. A matcher which is generic over its actual type, such as `MyEqMatcher`
+above, covers both with one implementation. A matcher which names a concrete
+type and delegates to an inner matcher must, in some cases, implement the trait
+twice, once for the value and once for the reference:
+
+```rust
+impl<T: Debug, InnerMatcherT: Matcher<T>> Matcher<Wrapper<T>>
+    for WrapsMatcher<InnerMatcherT>
+{
+    fn matches(&self, actual: &Wrapper<T>) -> MatcherResult {
+        self.inner.matches(&actual.0)
+    }
+    // ...
+}
+
+impl<'a, T: Debug, InnerMatcherT: Matcher<&'a T>> Matcher<&'a Wrapper<T>>
+    for WrapsMatcher<InnerMatcherT>
+{
+    fn matches(&self, actual: &&'a Wrapper<T>) -> MatcherResult {
+        self.inner.matches(&&actual.0)
+    }
+    // ...
+}
+```
+
+Without the second implementation, the matcher fails to compile when its inner
+matcher expects `&T` (such as `wraps(eq(&1))`) or when it is nested inside a
+matcher that hands it a reference (such as `derefs_to`). See the crate
+documentation for the complete example.
 
 ## Non-fatal assertions
 
@@ -413,7 +447,7 @@ output matching.
 
 * [`verify_death!(statement, output_matcher)`][`verify_death!`] and
 [`expect_death!(statement, output_matcher)`][`expect_death!`] assert that
-`statement` terminates abnormally (killed by signal or non-zero exit code) and 
+`statement` terminates abnormally (killed by signal or non-zero exit code) and
 captured `stderr` matches `output_matcher`.
 * [`verify_exit!(statement, code_matcher, output_matcher)`][`verify_exit!`] and [`expect_exit!(statement, code_matcher, output_matcher)`][`expect_exit!`]
 assert that `statement` exits with a status matching `code_matcher` (e.g. [`exited_with_code(1)`][`exited_with_code`]) and captured `stderr` matches `output_matcher`.

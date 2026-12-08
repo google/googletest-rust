@@ -41,20 +41,20 @@ pub struct DerefsTo<InnerT> {
 
 impl<'a, ActualT, ExpectedT, Inner> Matcher<&'a ActualT> for DerefsTo<Inner>
 where
-    ActualT: Deref<Target = ExpectedT> + Debug,
-    ExpectedT: Copy + Debug + 'a,
+    ActualT: Deref<Target = ExpectedT> + Debug + ?Sized,
+    ExpectedT: Debug + ?Sized + 'a,
     Inner: Matcher<&'a ExpectedT>,
 {
-    fn matches(&self, actual: &'a ActualT) -> MatcherResult {
-        self.inner.matches(actual.deref())
+    fn matches(&self, actual: &&'a ActualT) -> MatcherResult {
+        self.inner.matches(&(*actual).deref())
     }
 
     fn describe(&self, matcher_result: MatcherResult) -> Description {
         self.inner.describe(matcher_result)
     }
 
-    fn explain_match(&self, actual: &'a ActualT) -> Description {
-        self.inner.explain_match(actual.deref())
+    fn explain_match(&self, actual: &&'a ActualT) -> Description {
+        self.inner.explain_match(&(*actual).deref())
     }
 }
 
@@ -80,6 +80,15 @@ mod tests {
     #[test]
     fn deref_to_combines_with_points_to_for_copy() -> Result<()> {
         verify_that!(Rc::new(123), derefs_to(points_to(eq(123))))
+    }
+
+    #[test]
+    fn deref_to_matches_box_of_non_copy() -> Result<()> {
+        #[derive(Debug, PartialEq)]
+        struct NonCopy(i32);
+
+        verify_that!(Box::new(NonCopy(123)), derefs_to(eq(&NonCopy(123))))?;
+        verify_that!(Box::new(NonCopy(123)), derefs_to(points_to(eq(NonCopy(123)))))
     }
 
     #[test]

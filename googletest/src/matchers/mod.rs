@@ -103,6 +103,14 @@ pub use str_matcher::{
 pub use subset_of_matcher::subset_of;
 pub use superset_of_matcher::superset_of;
 
+pub(crate) use conjunction_matcher::ConjunctionMatcher;
+pub(crate) use disjunction_matcher::DisjunctionMatcher;
+pub(crate) use err_matcher::ErrMatcher;
+pub(crate) use is_matcher::IsMatcher;
+pub(crate) use not_matcher::NotMatcher;
+pub(crate) use ok_matcher::OkMatcher;
+pub(crate) use some_matcher::SomeMatcher;
+
 // Reexport and unmangle the macros.
 #[doc(inline)]
 pub use crate::{
@@ -127,8 +135,13 @@ pub mod __internal_unstable_do_not_depend_on_these {
         __googletest_macro_matches_pattern, compile_assert_and_match, pattern_only,
     };
     pub use super::pointwise_matcher::internal::PointwiseMatcher;
-    pub use super::property_matcher::internal::{property_matcher, property_ref_matcher};
+    pub use super::property_matcher::internal::{
+        property_matcher, property_ref_matcher, PropertyByRef, PropertyByValue, PropertyFallback,
+        PropertyModeSelector,
+    };
     pub use super::result_of_matcher::internal::{result_of, result_of_ref};
-    pub use super::unordered_elements_are_matcher::internal::UnorderedElementsAreMatcher;
+    pub use super::unordered_elements_are_matcher::internal::{
+        MatcherChain, UnorderedElementsAreMatcher,
+    };
     pub use crate::matcher_support::match_matrix::internal::Requirements;
 }
