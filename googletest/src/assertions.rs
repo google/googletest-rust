@@ -299,8 +299,9 @@ pub use verify_pred;
 #[macro_export]
 macro_rules! fail {
     ($($message:expr),+ $(,)?) => {{
-        $crate::assertions::internal::create_fail_result(
+        $crate::assertions::internal::create_fail_result_generic(
             format!($($message),*),
+            || $crate::assertions::internal::never(),
         )
     }};
 
@@ -2242,6 +2243,23 @@ pub mod internal {
     #[track_caller]
     pub fn create_fail_result(message: String) -> crate::Result<()> {
         Err(crate::internal::test_outcome::TestAssertionFailure::create(message))
+    }
+
+    /// Creates a failure at specified location with a generic `Ok` type.
+    ///
+    /// **For internal use only. API stability is not guaranteed!**
+    #[must_use = "The assertion result must be evaluated to affect the test result."]
+    #[track_caller]
+    pub fn create_fail_result_generic<T>(message: String, _infer: fn() -> T) -> crate::Result<T> {
+        Err(crate::internal::test_outcome::TestAssertionFailure::create(message))
+    }
+
+    /// Helper to allow `fail!` to infer `()` or `!` when the `Ok` type is
+    /// unconstrained, while unifying with `T` in `Result<T>` contexts.
+    ///
+    /// **For internal use only. API stability is not guaranteed!**
+    pub fn never() -> ! {
+        unreachable!()
     }
 }
 
