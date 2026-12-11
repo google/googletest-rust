@@ -89,7 +89,7 @@ pub use len_matcher::len;
 pub use lt_matcher::lt;
 pub use matches_regex_matcher::matches_regex;
 pub use ne_matcher::ne;
-pub use near_matcher::{approx_eq, near, NearMatcher};
+pub use near_matcher::{approx_eq, near, near_relative, NearMatcher};
 pub use none_matcher::none;
 pub use not_matcher::not;
 pub use ok_matcher::{is_ok, ok};

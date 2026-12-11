@@ -121,6 +121,34 @@ pub fn near<T: Debug + Float + Copy>(expected: T, max_abs_error: T) -> NearMatch
     NearMatcher { expected, max_abs_error, nans_are_equal: false }
 }
 
+/// Matches a value within `expected.abs() * max_rel_error` of `expected`, inclusive.
+///
+/// Pass the tolerance as a fraction. For example, `0.02` allows a 2% difference.
+/// An expected value of zero matches only zero.
+///
+/// ```
+/// use googletest::prelude::*;
+///
+/// assert_that!(10_150.0, near_relative(10_000.0, 0.02));
+/// assert!(verify_that!(10_201.0, near_relative(10_000.0, 0.02)).is_err());
+/// ```
+///
+/// # Panics
+///
+/// Panics if either argument is non-finite, if `max_rel_error` is negative, or if the
+/// computed absolute tolerance overflows.
+#[track_caller]
+pub fn near_relative<T: Debug + Float + Copy>(expected: T, max_rel_error: T) -> NearMatcher<T> {
+    assert!(expected.is_finite(), "expected must be finite");
+    assert!(
+        max_rel_error.is_finite() && max_rel_error >= T::zero(),
+        "max_rel_error must be finite and non-negative"
+    );
+    let max_abs_error = expected.abs() * max_rel_error;
+    assert!(max_abs_error.is_finite(), "absolute tolerance must be finite");
+    near(expected, max_abs_error)
+}
+
 /// Matches a value approximately equal to `expected`.
 ///
 /// This automatically computes a tolerance from the magnitude of `expected` and
@@ -199,6 +227,58 @@ mod tests {
     use crate::matcher::MatcherResult;
     use crate::prelude::*;
     use crate::Result;
+
+    #[test]
+    fn near_relative_includes_both_tolerance_boundaries() -> Result<()> {
+        verify_that!(9_800.0f64, near_relative(10_000.0, 0.02))?;
+        verify_that!(10_200.0f64, near_relative(10_000.0, 0.02))?;
+        verify_that!(9_799.0f64, not(near_relative(10_000.0, 0.02)))?;
+        verify_that!(10_201.0f64, not(near_relative(10_000.0, 0.02)))
+    }
+
+    #[test]
+    fn near_relative_uses_the_magnitude_of_a_negative_expected_value() -> Result<()> {
+        verify_that!(&-125.0f32, near_relative(-100.0, 0.25))?;
+        verify_that!(-126.0f32, not(near_relative(-100.0, 0.25)))
+    }
+
+    #[test]
+    fn near_relative_with_zero_expected_matches_only_zero() -> Result<()> {
+        verify_that!(-0.0f64, near_relative(0.0, 0.1))?;
+        verify_that!(f64::MIN_POSITIVE, not(near_relative(0.0, 0.1)))
+    }
+
+    #[test]
+    fn near_relative_does_not_match_non_finite_actual_values() -> Result<()> {
+        for actual in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            verify_that!(actual, not(near_relative(10.0, 0.1)))?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[should_panic(expected = "max_rel_error must be finite and non-negative")]
+    fn near_relative_rejects_negative_error_with_zero_expected() {
+        near_relative(0.0f64, -0.1);
+    }
+
+    #[test]
+    #[should_panic(expected = "max_rel_error must be finite and non-negative")]
+    fn near_relative_rejects_infinite_error() {
+        near_relative(1.0f64, f64::INFINITY);
+    }
+
+    #[test]
+    #[should_panic(expected = "absolute tolerance must be finite")]
+    fn near_relative_rejects_an_overflowing_tolerance() {
+        near_relative(f64::MAX, 2.0);
+    }
+
+    #[test]
+    #[should_panic(expected = "expected must be finite")]
+    fn near_relative_rejects_a_non_finite_expected_value() {
+        near_relative(f64::NAN, 0.1);
+    }
 
     #[test]
     fn matches_value_inside_range() -> Result<()> {

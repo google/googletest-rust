@@ -151,7 +151,8 @@ The following matchers are provided in GoogleTest Rust:
 | [`lt`]               | A [`PartialOrd`] value strictly less than the given value.               |
 | [`matches_pattern!`] | A struct or enum whose fields are matched according to the arguments.    |
 | [`matches_regex`]    | A string matched by the given regular expression.                        |
-| [`near`]             | A floating point number within a given tolerance of the argument.        |
+| [`near`]             | A floating point number within a given absolute tolerance.              |
+| [`near_relative`]    | A floating point number within a given relative tolerance.              |
 | [`none`]             | An [`Option`] containing `None`.                                         |
 | [`not`]              | Any value the argument does not match.                                   |
 | [`ok`]               | A [`Result`][std::result::Result] containing an `Ok` variant the argument matches. |
@@ -199,6 +200,7 @@ The following matchers are provided in GoogleTest Rust:
 [`matches_regex`]: matchers::matches_regex
 [`matches_pattern!`]: matchers::matches_pattern
 [`near`]: matchers::near
+[`near_relative`]: matchers::near_relative
 [`none`]: matchers::none
 [`not`]: matchers::not
 [`pat!`]: matchers::pat
