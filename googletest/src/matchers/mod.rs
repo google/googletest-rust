@@ -17,6 +17,7 @@
 mod all_matcher;
 mod any_matcher;
 mod anything_matcher;
+mod between_matcher;
 mod bool_matcher;
 mod char_count_matcher;
 mod conjunction_matcher;
@@ -65,6 +66,7 @@ mod tuple_matcher;
 mod unordered_elements_are_matcher;
 
 pub use anything_matcher::anything;
+pub use between_matcher::between;
 pub use bool_matcher::{is_false, is_true};
 pub use char_count_matcher::char_count;
 pub use container_eq_matcher::container_eq;
